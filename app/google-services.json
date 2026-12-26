@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "681202057140",
+    "project_id": "tradicaodeminas-dc05d",
+    "storage_bucket": "tradicaodeminas-dc05d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:681202057140:android:8e502e9d7a092638e93ce1",
+        "android_client_info": {
+          "package_name": "br.com.tradicaodeminas.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMV0nNhYiHolI52cTdaEZfrX37tvXboF4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

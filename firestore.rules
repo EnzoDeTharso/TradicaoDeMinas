@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function acesso(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function unidadePath(uid, id) {
+      return /databases/$(database)/documents/usuarios/$(uid)/unidades/$(id);
+    }
+    function unidadeDisponivel(uid, id) {
+      return exists(unidadePath(uid, id)) &&
+        existsAfter(unidadePath(uid, id)) &&
+        get(unidadePath(uid, id)).data.excluindo == false &&
+        getAfter(unidadePath(uid, id)).data.excluindo == false;
+    }
+    function variacao(uid, id, delta) {
+      return exists(unidadePath(uid, id)) &&
+        existsAfter(unidadePath(uid, id)) &&
+        getAfter(unidadePath(uid, id)).data.quantidadePaes ==
+          get(unidadePath(uid, id)).data.quantidadePaes + delta;
+    }
+    function nota(n) {
+      return n is int && n >= 1 && n <= 5;
+    }
+    function campoTexto(s) {
+      return s is string && s.size() > 0;
+    }
+    function unidadeValida(d, id) {
+      return d.keys().hasAll(['idUnidade', 'cidade', 'funcionarios', 'producaoDiaria', 'quantidadePaes', 'excluindo']) &&
+        d.keys().hasOnly(['idUnidade', 'cidade', 'funcionarios', 'producaoDiaria', 'quantidadePaes', 'excluindo']) &&
+        d.idUnidade == id && campoTexto(d.cidade) &&
+        d.funcionarios is int && d.funcionarios > 0 &&
+        d.producaoDiaria is number && d.producaoDiaria > 0 &&
+        d.quantidadePaes is int && d.quantidadePaes >= 0 && d.excluindo is bool;
+    }
+    function paoValido(d, id) {
+      return d.keys().hasAll(['idPaoDeQueijo', 'nome', 'tipo', 'aroma', 'aparencia', 'formato', 'sabor', 'preco', 'fkIdUnidade']) &&
+        d.keys().hasOnly(['idPaoDeQueijo', 'nome', 'tipo', 'aroma', 'aparencia', 'formato', 'sabor', 'preco', 'fkIdUnidade']) &&
+        d.idPaoDeQueijo == id && campoTexto(d.nome) &&
+        d.tipo in ['Tradicional', 'Com linguiça suína', 'Com requeijão'] &&
+        nota(d.aroma) && nota(d.aparencia) && nota(d.formato) && nota(d.sabor) &&
+        d.preco is number && d.preco > 0 && campoTexto(d.fkIdUnidade);
+    }
+    match /usuarios/{uid}/unidades/{id} {
+      allow read: if acesso(uid);
+      allow create: if acesso(uid) && unidadeValida(request.resource.data, id) &&
+        request.resource.data.quantidadePaes == 0 && !request.resource.data.excluindo;
+      allow update: if acesso(uid) && unidadeValida(request.resource.data, id) &&
+        request.resource.data.quantidadePaes >= resource.data.quantidadePaes - 1 &&
+        request.resource.data.quantidadePaes <= resource.data.quantidadePaes + 1 &&
+        (!resource.data.excluindo ||
+           (request.resource.data.excluindo &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantidadePaes']) &&
+            request.resource.data.quantidadePaes <= resource.data.quantidadePaes));
+      allow delete: if acesso(uid) && resource.data.excluindo && resource.data.quantidadePaes == 0;
+    }
+    match /usuarios/{uid}/paesDeQueijo/{id} {
+      allow read: if acesso(uid);
+      allow create: if acesso(uid) && paoValido(request.resource.data, id) &&
+        unidadeDisponivel(uid, request.resource.data.fkIdUnidade) &&
+        variacao(uid, request.resource.data.fkIdUnidade, 1);
+      allow update: if acesso(uid) && paoValido(request.resource.data, id) &&
+        unidadeDisponivel(uid, request.resource.data.fkIdUnidade) &&
+        ((request.resource.data.fkIdUnidade == resource.data.fkIdUnidade &&
+          variacao(uid, request.resource.data.fkIdUnidade, 0)) ||
+         (request.resource.data.fkIdUnidade != resource.data.fkIdUnidade &&
+          unidadeDisponivel(uid, resource.data.fkIdUnidade) &&
+          variacao(uid, resource.data.fkIdUnidade, -1) &&
+          variacao(uid, request.resource.data.fkIdUnidade, 1)));
+      allow delete: if acesso(uid) && variacao(uid, resource.data.fkIdUnidade, -1);
+    }
+  }
+}
